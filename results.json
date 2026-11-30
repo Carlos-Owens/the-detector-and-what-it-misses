@@ -125,7 +125,7 @@
       "status": "PASS",
       "messages": [
         "\u001b[32m\u2713 correct \u2014 968 boxes survive\u001b[0m",
-        "\u001b[32m\u2713 41.3x faster than the nested-loop version (needed 8x)\u001b[0m"
+        "\u001b[32m\u2713 42.0x faster than the nested-loop version (needed 8x)\u001b[0m"
       ],
       "bonus": true
     }
