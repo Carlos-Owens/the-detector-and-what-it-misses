@@ -19,31 +19,77 @@ This is the open-ended level. Its output is the artifact you keep, and taste
 is not graded.
 """
 
+
 from __future__ import annotations
 
 import numpy as np
 
 
-
 def process(image, faces, mode="blur"):
-    """Apply `mode` to every face in `image` and describe what happened.
+    import cv2
 
-    image  : an (H, W, 3) uint8 RGB array
-    faces  : list of (x1, y1, x2, y2) integer boxes, as `detect_faces` returns
-    mode   : "blur", "count" or "overlay"
+    if mode not in {"blur", "count", "overlay"}:
+        raise ValueError("Unknown mode")
 
-    Returns (annotated, report) where:
-      annotated : a NEW (H, W, 3) uint8 array. Do not modify `image` in place;
-                  the grader compares the two.
-      report    : a dict with at least these keys
-                    "n_faces"      int, how many boxes were acted on
-                    "mode"         str, the mode applied
-                    "coverage"     float in [0, 1], the fraction of the frame
-                                   area inside face boxes
+    annotated = image.copy()
 
-    An image with no faces still returns a valid pair: a copy of the input and
-    a report with n_faces 0.
+    h, w = image.shape[:2]
+    mask = np.zeros((h, w), dtype=bool)
 
-    Boxes can run past the edge of the frame. Clip them before you index.
-    """
-    raise NotImplementedError("L4: process")
+    n = 0
+
+    for x1, y1, x2, y2 in faces:
+        x1, x2 = max(0, x1), min(w, x2)
+        y1, y2 = max(0, y1), min(h, y2)
+
+        if x2 <= x1 or y2 <= y1:
+            continue
+
+        n += 1
+        mask[y1:y2, x1:x2] = True
+
+        roi = annotated[y1:y2, x1:x2]
+
+        if mode == "blur":
+            k = max(3, (min(roi.shape[:2]) // 2) | 1)
+
+            roi[:] = cv2.GaussianBlur(
+                roi, (k, k), 0
+            )
+
+        elif mode == "count":
+            cv2.rectangle(
+                roi,
+                (0, 0),
+                (roi.shape[1] - 1, roi.shape[0] - 1),
+                (0, 255, 0),
+                2
+            )
+
+            cv2.putText(
+                roi,
+                str(n),
+                (2, min(20, roi.shape[0] - 1)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 0),
+                2
+            )
+
+        else:
+            roi[:] = (
+                roi.astype(np.float32) * 0.5
+                + np.array([255, 80, 80]) * 0.5
+            ).astype(np.uint8)
+
+    return annotated, {
+        "n_faces": n,
+        "mode": mode,
+        "coverage": float(mask.mean()) if mask.size else 0.0
+    }
+
+
+
+
+
+

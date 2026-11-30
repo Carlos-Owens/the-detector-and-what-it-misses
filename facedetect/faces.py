@@ -12,6 +12,7 @@ most of the privacy memo, and it is the difference between a room counter and
 a surveillance system.
 """
 
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -20,34 +21,45 @@ PROVIDED = Path(__file__).resolve().parent.parent / "provided"
 FACE_MODEL = PROVIDED / "models" / "face_detection_short_range.tflite"
 
 
-
 def load_face_detector(model_path=FACE_MODEL):
-    """Return a face detector loaded from `model_path`.
+    from mediapipe.tasks import python
+    from mediapipe.tasks.python import vision
 
-    Hint: MediaPipe's Tasks API builds one from a `FaceDetectorOptions` holding
-    a `BaseOptions` that takes the model path. Close it when you are done with
-    it, or use it as a context manager.
-    """
-    raise NotImplementedError("L3: load_face_detector")
+    options = vision.FaceDetectorOptions(
+        base_options=python.BaseOptions(
+            model_asset_path=str(model_path)
+        )
+    )
+
+    return vision.FaceDetector.create_from_options(options)
 
 
 def detect_faces(detector, image_path):
-    """Find every face in one image.
+    import mediapipe as mp
 
-    Returns a list of (x1, y1, x2, y2) integer pixel boxes, top-left origin,
-    in whatever order the detector reports them. No faces returns [].
+    result = detector.detect(
+        mp.Image.create_from_file(str(image_path))
+    )
 
-    The detector reports a bounding box as an origin plus a width and height.
-    The rest of this package expects corners. Convert here, once, rather than
-    in every caller.
-    """
-    raise NotImplementedError("L3: detect_faces")
+    boxes = []
+
+    for detection in result.detections:
+        b = detection.bounding_box
+
+        boxes.append((
+            int(b.origin_x),
+            int(b.origin_y),
+            int(b.origin_x + b.width),
+            int(b.origin_y + b.height)
+        ))
+
+    return boxes
 
 
 def count_faces(detector, image_paths):
-    """Return a dict mapping each path's filename to its number of faces.
+    return {
+        Path(path).name: len(detect_faces(detector, path))
+        for path in image_paths
+    }
 
-    Built on `detect_faces`. Keys are filenames (not full paths), values are
-    ints. This is the attendance counter in its smallest possible form.
-    """
-    raise NotImplementedError("L3: count_faces")
+

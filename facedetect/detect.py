@@ -24,42 +24,37 @@ PROVIDED = Path(__file__).resolve().parent.parent / "provided"
 WEIGHTS = PROVIDED / "models" / "yolov8n.pt"
 
 
-
 def load_detector(weights_path=WEIGHTS):
-    """Return an object-detection model loaded from `weights_path`.
-
-    The returned object is whatever the library hands back; later functions in
-    this module are the only things that touch it, so its type is your choice.
-
-    Hint: `ultralytics.YOLO` takes a path.
-    """
-    raise NotImplementedError("L1: load_detector")
+    from ultralytics import YOLO
+    return YOLO(str(weights_path))
 
 
 def detect_objects(model, image_path, conf=0.25):
-    """Run `model` over one image and return its detections.
+    results = model(str(image_path), conf=conf, verbose=False)
+    r = results[0]
+    detections = []
 
-    Returns a list of dicts, one per detection, each with keys:
-        "label"  str    the class name, e.g. "stop sign"
-        "score"  float  confidence in [0, 1]
-        "box"    tuple  (x1, y1, x2, y2) in pixels, floats, top-left origin
+    for cls_id, score_val, xyxy in zip(
+        r.boxes.cls, r.boxes.conf, r.boxes.xyxy
+    ):
+        x1, y1, x2, y2 = [float(v) for v in xyxy]
 
-    Detections below `conf` are excluded. An image with nothing in it returns
-    an empty list -- not None, and not a list with a placeholder in it.
+        detections.append({
+            "label": model.names[int(cls_id)],
+            "score": float(score_val),
+            "box": (x1, y1, x2, y2),
+        })
 
-    Hint: the results object exposes boxes with `.cls`, `.conf` and `.xyxy`,
-    and the model carries a mapping from class index to name.
-    """
-    raise NotImplementedError("L1: detect_objects")
+    return detections
 
 
 def write_detections_csv(rows, out_path):
-    """Write detection rows to `out_path` as CSV.
+    fieldnames = [
+        "filename", "label", "score",
+        "x1", "y1", "x2", "y2"
+    ]
 
-    Columns, in this order: filename, label, score, x1, y1, x2, y2
-
-    `rows` is a list of dicts with those keys. Write a header. Scores and
-    coordinates are written as plain numbers; the grader reads this file back
-    with `csv.DictReader` and converts, so don't format them for display.
-    """
-    raise NotImplementedError("L1: write_detections_csv")
+    with open(out_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
