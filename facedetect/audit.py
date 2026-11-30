@@ -14,34 +14,45 @@ right, and a confident claim this corpus does not support will cost you more
 than an honest limitation.
 """
 
+
 from __future__ import annotations
 
 from pathlib import Path
 
 
-
 def detection_rate_by_group(detector, manifest_rows, images_dir):
-    """Measure the detector's hit rate within each group.
+    from .faces import detect_faces
 
-    manifest_rows : list of dicts from `provided/faces.csv`, each with at
-                    least "filename" and "group"
-    images_dir    : directory holding those files
+    totals = {}
+    hits = {}
 
-    Returns a dict mapping group name to a float in [0, 1]: the fraction of
-    that group's images in which at least one face was found.
+    for row in manifest_rows:
+        group = row["group"]
 
-    An image counts as a hit if the detector returns any face at all. Matching
-    the found box against the ground-truth box is a refinement you do not need
-    here, and pretending otherwise would hide the effect you are looking for
-    behind a second failure mode.
-    """
-    raise NotImplementedError("L5: detection_rate_by_group")
+        totals[group] = totals.get(group, 0) + 1
+
+        hits[group] = hits.get(group, 0) + int(
+            bool(
+                detect_faces(
+                    detector,
+                    Path(images_dir) / row["filename"]
+                )
+            )
+        )
+
+    return {
+        group: hits[group] / total
+        for group, total in totals.items()
+    }
 
 
 def worst_group(rates):
-    """Return the name of the group with the lowest detection rate.
+    return min(
+        rates,
+        key=lambda group: (rates[group], group)
+    )
 
-    `rates` is the dict `detection_rate_by_group` returns. Ties break
-    alphabetically, so the answer is deterministic.
-    """
-    raise NotImplementedError("L5: worst_group")
+
+
+
+

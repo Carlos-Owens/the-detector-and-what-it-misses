@@ -9,51 +9,84 @@ L1 -- it is how a detector decides that fourteen overlapping guesses are one
 stop sign.
 """
 
+
 from __future__ import annotations
 
 import numpy as np
 
 
-
 def iou(box_a, box_b):
-    """Intersection over union of two boxes.
+    ax1, ay1, ax2, ay2 = box_a
+    bx1, by1, bx2, by2 = box_b
 
-    Each box is (x1, y1, x2, y2) with x1 < x2 and y1 < y2, in pixels.
-    Returns a float in [0, 1]: the area they share, divided by the area they
-    cover together. Boxes that do not touch return 0.0. Identical boxes
-    return 1.0.
+    intersection = (
+        max(0, min(ax2, bx2) - max(ax1, bx1))
+        * max(0, min(ay2, by2) - max(ay1, by1))
+    )
 
-    Watch the case where the boxes do not overlap. The width or height of the
-    intersection can come out negative, and a negative side length quietly
-    produces an area.
-    """
-    raise NotImplementedError("L2: iou")
+    union = (
+        (ax2 - ax1) * (ay2 - ay1)
+        + (bx2 - bx1) * (by2 - by1)
+        - intersection
+    )
+
+    return float(intersection / union) if union > 0 else 0.0
 
 
-def filter_detections(boxes, scores, labels, *, min_score, keep_labels=None):
-    """Drop detections that are too weak or the wrong class.
+def filter_detections(
+    boxes, scores, labels, *, min_score, keep_labels=None
+):
+    mask = np.asarray(scores) >= min_score
 
-    boxes   : (N, 4) float array
-    scores  : (N,)   float array
-    labels  : list of N strings
-    Returns (boxes_kept, scores_kept, labels_kept) with the same types and the
-    original order preserved. Keeping nothing returns empty arrays with shape
-    (0, 4) and (0,) -- not None.
+    if keep_labels is not None:
+        mask &= np.array(
+            [label in keep_labels for label in labels],
+            dtype=bool
+        )
 
-    `keep_labels` of None means every label passes.
-    """
-    raise NotImplementedError("L2: filter_detections")
+    return (
+        boxes[mask],
+        scores[mask],
+        [label for label, keep in zip(labels, mask) if keep]
+    )
 
 
 def non_max_suppression(boxes, scores, iou_threshold=0.5):
-    """BONUS -- collapse overlapping boxes into one per object.
+    boxes = np.asarray(boxes, dtype=float)
+    order = np.argsort(-np.asarray(scores), kind="stable")
 
-    Returns the indices of the boxes to keep, as an int array, highest score
-    first. The rule: take the best remaining box, discard everything that
-    overlaps it by more than `iou_threshold`, repeat.
+    areas = (
+        (boxes[:, 2] - boxes[:, 0])
+        * (boxes[:, 3] - boxes[:, 1])
+    )
 
-    Graded on speed as well as correctness, against the grader's own
-    implementation of the same algorithm, so a five-deep loop nest will pass
-    correctness and lose the ratio.
-    """
-    raise NotImplementedError("BONUS: non_max_suppression")
+    kept = []
+
+    while order.size:
+        i = order[0]
+        kept.append(i)
+
+        rest = order[1:]
+
+        lo = np.maximum(boxes[i, :2], boxes[rest, :2])
+        hi = np.minimum(boxes[i, 2:], boxes[rest, 2:])
+
+        wh = np.maximum(hi - lo, 0)
+        inter = wh[:, 0] * wh[:, 1]
+
+        union = areas[i] + areas[rest] - inter
+
+        overlap = np.divide(
+            inter,
+            union,
+            out=np.zeros_like(inter),
+            where=union > 0
+        )
+
+        order = rest[overlap <= iou_threshold]
+
+    return np.asarray(kept, dtype=int)
+
+
+
+
