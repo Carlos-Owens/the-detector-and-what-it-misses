@@ -19,77 +19,91 @@ This is the open-ended level. Its output is the artifact you keep, and taste
 is not graded.
 """
 
-
 from __future__ import annotations
 
 import numpy as np
 
-
 def process(image, faces, mode="blur"):
+    """Modify detected face regions and return the image plus a report.
+
+    Modes: blur, count, or overlay.
+    Coverage is the fraction of image pixels inside valid face boxes.
+    """
     import cv2
 
     if mode not in {"blur", "count", "overlay"}:
         raise ValueError("Unknown mode")
 
+    # Work on a copy so the caller's original image stays unchanged.
     annotated = image.copy()
 
-    h, w = image.shape[:2]
-    mask = np.zeros((h, w), dtype=bool)
-
-    n = 0
+    height, width = image.shape[:2]
+    coverage_mask = np.zeros((height, width), dtype=bool)
+    face_count = 0
 
     for x1, y1, x2, y2 in faces:
-        x1, x2 = max(0, x1), min(w, x2)
-        y1, y2 = max(0, y1), min(h, y2)
+        # Clip the box to the image boundaries before slicing.
+        x1, x2 = max(0, x1), min(width, x2)
+        y1, y2 = max(0, y1), min(height, y2)
 
+        # Skip boxes that have no area inside the image.
         if x2 <= x1 or y2 <= y1:
             continue
 
-        n += 1
-        mask[y1:y2, x1:x2] = True
+        face_count += 1
 
-        roi = annotated[y1:y2, x1:x2]
+        # A Boolean mask counts overlapping regions only once.
+        coverage_mask[y1:y2, x1:x2] = True
+
+        # This slice is a view: editing it changes the annotated image.
+        face_region = annotated[y1:y2, x1:x2]
 
         if mode == "blur":
-            k = max(3, (min(roi.shape[:2]) // 2) | 1)
+            # Scale the kernel to the region; require an odd size of at least 3.
+            kernel_size = max(
+                3, (min(face_region.shape[:2]) // 2) | 1
+            )
 
-            roi[:] = cv2.GaussianBlur(
-                roi, (k, k), 0
+            face_region[:] = cv2.GaussianBlur(
+                face_region,
+                (kernel_size, kernel_size),
+                0,
             )
 
         elif mode == "count":
+            # Coordinates here are relative to the cropped face region.
             cv2.rectangle(
-                roi,
+                face_region,
                 (0, 0),
-                (roi.shape[1] - 1, roi.shape[0] - 1),
+                (face_region.shape[1] - 1, face_region.shape[0] - 1),
                 (0, 255, 0),
-                2
+                2,
             )
 
             cv2.putText(
-                roi,
-                str(n),
-                (2, min(20, roi.shape[0] - 1)),
+                face_region,
+                str(face_count),
+                (2, min(20, face_region.shape[0] - 1)),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.6,
                 (0, 255, 0),
-                2
+                2,
             )
 
-        else:
-            roi[:] = (
-                roi.astype(np.float32) * 0.5
+        else:  # overlay
+            # Blend equally with the tint using floating-point arithmetic.
+            face_region[:] = (
+                face_region.astype(np.float32) * 0.5
                 + np.array([255, 80, 80]) * 0.5
             ).astype(np.uint8)
 
+    # The mean of a Boolean mask is the fraction of pixels marked True.
+    coverage = (
+        float(coverage_mask.mean()) if coverage_mask.size else 0.0
+    )
+
     return annotated, {
-        "n_faces": n,
+        "n_faces": face_count,
         "mode": mode,
-        "coverage": float(mask.mean()) if mask.size else 0.0
+        "coverage": coverage,
     }
-
-
-
-
-
-

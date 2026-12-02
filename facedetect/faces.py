@@ -22,9 +22,11 @@ FACE_MODEL = PROVIDED / "models" / "face_detection_short_range.tflite"
 
 
 def load_face_detector(model_path=FACE_MODEL):
+    """Create a MediaPipe face detector using the supplied local model."""
     from mediapipe.tasks import python
     from mediapipe.tasks.python import vision
 
+    # Use the provided model file rather than downloading weights.
     options = vision.FaceDetectorOptions(
         base_options=python.BaseOptions(
             model_asset_path=str(model_path)
@@ -35,31 +37,39 @@ def load_face_detector(model_path=FACE_MODEL):
 
 
 def detect_faces(detector, image_path):
+    """Return detected face boxes as integer (x1, y1, x2, y2) tuples."""
     import mediapipe as mp
 
-    result = detector.detect(
-        mp.Image.create_from_file(str(image_path))
-    )
+    image = mp.Image.create_from_file(str(image_path))
+    result = detector.detect(image)
 
     boxes = []
 
     for detection in result.detections:
-        b = detection.bounding_box
+        bounding_box = detection.bounding_box
 
-        boxes.append((
-            int(b.origin_x),
-            int(b.origin_y),
-            int(b.origin_x + b.width),
-            int(b.origin_y + b.height)
-        ))
+        # MediaPipe supplies the top-left corner plus width and height.
+        x1 = int(bounding_box.origin_x)
+        y1 = int(bounding_box.origin_y)
+
+        # Convert these dimensions into the opposite corner coordinates.
+        x2 = int(bounding_box.origin_x + bounding_box.width)
+        y2 = int(bounding_box.origin_y + bounding_box.height)
+
+        boxes.append((x1, y1, x2, y2))
 
     return boxes
 
 
 def count_faces(detector, image_paths):
-    return {
-        Path(path).name: len(detect_faces(detector, path))
-        for path in image_paths
-    }
+    """Return a dictionary mapping each image filename to its detected count."""
+    face_counts = {}
 
+    for image_path in image_paths:
+        detected_faces = detect_faces(detector, image_path)
 
+        # Count actual predictions rather than reading the manifest's answers.
+        filename = Path(image_path).name
+        face_counts[filename] = len(detected_faces)
+
+    return face_counts

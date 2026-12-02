@@ -25,23 +25,37 @@ WEIGHTS = PROVIDED / "models" / "yolov8n.pt"
 
 
 def load_detector(weights_path=WEIGHTS):
+    """Load the pretrained YOLO detector from a local weights file."""
+    # Import when needed so importing our package does not load YOLO.
     from ultralytics import YOLO
+
     return YOLO(str(weights_path))
 
 
 def detect_objects(model, image_path, conf=0.25):
+    """Return detections containing a label, confidence score, and box.
+
+    Boxes use pixel coordinates: (x1, y1, x2, y2).
+    The confidence threshold controls which predictions are returned.
+    """
     results = model(str(image_path), conf=conf, verbose=False)
-    r = results[0]
+
+    # One image was supplied, so use its corresponding result.
+    result = results[0]
     detections = []
 
-    for cls_id, score_val, xyxy in zip(
-        r.boxes.cls, r.boxes.conf, r.boxes.xyxy
+    # These sequences describe the same detections in the same order.
+    for class_id, confidence, coordinates in zip(
+        result.boxes.cls,
+        result.boxes.conf,
+        result.boxes.xyxy,
     ):
-        x1, y1, x2, y2 = [float(v) for v in xyxy]
+        # Convert tensor values into ordinary Python numbers.
+        x1, y1, x2, y2 = [float(value) for value in coordinates]
 
         detections.append({
-            "label": model.names[int(cls_id)],
-            "score": float(score_val),
+            "label": model.names[int(class_id)],
+            "score": float(confidence),
             "box": (x1, y1, x2, y2),
         })
 
@@ -49,12 +63,14 @@ def detect_objects(model, image_path, conf=0.25):
 
 
 def write_detections_csv(rows, out_path):
+    """Write flattened detection rows to a CSV file with a header."""
     fieldnames = [
         "filename", "label", "score",
-        "x1", "y1", "x2", "y2"
+        "x1", "y1", "x2", "y2",
     ]
 
-    with open(out_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
+    # newline="" lets the CSV writer handle line endings across platforms.
+    with open(out_path, "w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)

@@ -21,38 +21,42 @@ from pathlib import Path
 
 
 def detection_rate_by_group(detector, manifest_rows, images_dir):
+    """Return the image-level detection rate for each group.
+
+    A hit means the detector returned at least one face for an image.
+    This measure does not check the detected box against ground truth.
+    """
     from .faces import detect_faces
 
-    totals = {}
-    hits = {}
+    images_dir = Path(images_dir)
+    image_counts = {}
+    hit_counts = {}
 
     for row in manifest_rows:
         group = row["group"]
+        image_path = images_dir / row["filename"]
 
-        totals[group] = totals.get(group, 0) + 1
+        # Every image contributes to its group's total, including misses.
+        image_counts[group] = image_counts.get(group, 0) + 1
+        hit_counts.setdefault(group, 0)
 
-        hits[group] = hits.get(group, 0) + int(
-            bool(
-                detect_faces(
-                    detector,
-                    Path(images_dir) / row["filename"]
-                )
-            )
-        )
+        # Measure the detector's output rather than using known face counts.
+        detected_faces = detect_faces(detector, image_path)
 
-    return {
-        group: hits[group] / total
-        for group, total in totals.items()
+        # An image contributes one hit even if several faces are returned.
+        if detected_faces:
+            hit_counts[group] += 1
+
+    # Use each group's own total so groups of different sizes are comparable.
+    rates = {
+        group: hit_counts[group] / image_counts[group]
+        for group in image_counts
     }
+
+    return rates
 
 
 def worst_group(rates):
-    return min(
-        rates,
-        key=lambda group: (rates[group], group)
-    )
-
-
-
-
-
+    """Return the lowest-rate group, breaking ties alphabetically."""
+    # Compare rates first, then group names when the rates are equal.
+    return min(rates, key=lambda group: (rates[group], group))

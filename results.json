@@ -1,7 +1,7 @@
 {
   "assignment_id": "TP",
   "assignment_title": "The Detector, and What It Misses",
-  "notebook": "the-detector-and-what-it-misses",
+  "notebook": "facedetect_project",
   "entry": "repo",
   "run_all_ok": true,
   "run_all_msg": "package imported cleanly in a fresh interpreter",
@@ -125,7 +125,7 @@
       "status": "PASS",
       "messages": [
         "\u001b[32m\u2713 correct \u2014 968 boxes survive\u001b[0m",
-        "\u001b[32m\u2713 42.0x faster than the nested-loop version (needed 8x)\u001b[0m"
+        "\u001b[32m\u2713 44.0x faster than the nested-loop version (needed 8x)\u001b[0m"
       ],
       "bonus": true
     }

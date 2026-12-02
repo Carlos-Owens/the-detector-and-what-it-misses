@@ -16,77 +16,101 @@ import numpy as np
 
 
 def iou(box_a, box_b):
+    """Return intersection over union for two (x1, y1, x2, y2) boxes."""
     ax1, ay1, ax2, ay2 = box_a
     bx1, by1, bx2, by2 = box_b
 
-    intersection = (
-        max(0, min(ax2, bx2) - max(ax1, bx1))
-        * max(0, min(ay2, by2) - max(ay1, by1))
-    )
+    # Non-overlapping boxes must have zero intersection, not negative area.
+    intersection_width = max(0, min(ax2, bx2) - max(ax1, bx1))
+    intersection_height = max(0, min(ay2, by2) - max(ay1, by1))
+    intersection_area = intersection_width * intersection_height
 
-    union = (
-        (ax2 - ax1) * (ay2 - ay1)
-        + (bx2 - bx1) * (by2 - by1)
-        - intersection
-    )
+    area_a = (ax2 - ax1) * (ay2 - ay1)
+    area_b = (bx2 - bx1) * (by2 - by1)
 
-    return float(intersection / union) if union > 0 else 0.0
+    # Subtract the intersection because adding both areas counts it twice.
+    union_area = area_a + area_b - intersection_area
+
+    # Avoid dividing by zero when the union has no area.
+    return float(intersection_area / union_area) if union_area > 0 else 0.0
 
 
 def filter_detections(
     boxes, scores, labels, *, min_score, keep_labels=None
 ):
-    mask = np.asarray(scores) >= min_score
+    """Keep detections meeting the score threshold and optional label filter."""
+    keep_mask = np.asarray(scores) >= min_score
 
     if keep_labels is not None:
-        mask &= np.array(
+        label_mask = np.array(
             [label in keep_labels for label in labels],
-            dtype=bool
+            dtype=bool,
         )
 
+        # A detection must satisfy both the score and label conditions.
+        keep_mask &= label_mask
+
+    # Apply the same selection to keep boxes, scores, and labels aligned.
     return (
-        boxes[mask],
-        scores[mask],
-        [label for label, keep in zip(labels, mask) if keep]
+        boxes[keep_mask],
+        scores[keep_mask],
+        [label for label, keep in zip(labels, keep_mask) if keep],
     )
 
 
 def non_max_suppression(boxes, scores, iou_threshold=0.5):
+    """Return retained box indices after greedy non-max suppression."""
     boxes = np.asarray(boxes, dtype=float)
+
+    # Highest scores first; stable sorting preserves input order for ties.
     order = np.argsort(-np.asarray(scores), kind="stable")
 
+    # Calculate each box's area once instead of repeating it in the loop.
     areas = (
         (boxes[:, 2] - boxes[:, 0])
         * (boxes[:, 3] - boxes[:, 1])
     )
 
-    kept = []
+    kept_indices = []
 
     while order.size:
-        i = order[0]
-        kept.append(i)
+        selected_index = order[0]
+        kept_indices.append(selected_index)
 
-        rest = order[1:]
+        remaining_indices = order[1:]
 
-        lo = np.maximum(boxes[i, :2], boxes[rest, :2])
-        hi = np.minimum(boxes[i, 2:], boxes[rest, 2:])
-
-        wh = np.maximum(hi - lo, 0)
-        inter = wh[:, 0] * wh[:, 1]
-
-        union = areas[i] + areas[rest] - inter
-
-        overlap = np.divide(
-            inter,
-            union,
-            out=np.zeros_like(inter),
-            where=union > 0
+        # Compare the selected box with all remaining boxes using NumPy.
+        intersection_start = np.maximum(
+            boxes[selected_index, :2],
+            boxes[remaining_indices, :2],
+        )
+        intersection_end = np.minimum(
+            boxes[selected_index, 2:],
+            boxes[remaining_indices, 2:],
         )
 
-        order = rest[overlap <= iou_threshold]
+        intersection_size = np.maximum(
+            intersection_end - intersection_start, 0
+        )
+        intersection_areas = (
+            intersection_size[:, 0] * intersection_size[:, 1]
+        )
 
-    return np.asarray(kept, dtype=int)
+        union_areas = (
+            areas[selected_index]
+            + areas[remaining_indices]
+            - intersection_areas
+        )
 
+        # Leave IoU at zero where the union has no area.
+        overlaps = np.divide(
+            intersection_areas,
+            union_areas,
+            out=np.zeros_like(intersection_areas),
+            where=union_areas > 0,
+        )
 
+        # Suppress boxes above the threshold; equality is retained.
+        order = remaining_indices[overlaps <= iou_threshold]
 
-
+    return np.asarray(kept_indices, dtype=int)

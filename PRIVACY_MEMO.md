@@ -1,96 +1,49 @@
 # Privacy memo
-
-One page. Due with the project, Fri Nov 20. Four points of your final grade,
-which is more than any single level of the code.
-
-Replace this file with your memo. Keep the four headings; delete everything
-else.
-
 ---
-
-## The task
-
-You built something that finds faces. Write the memo you would owe someone
-before it got switched on.
-
-Not a summary of what you built: the code is in the same repo and we can read
-it. The memo answers a different question: what does this thing do to the
-people it is pointed at, and what did you actually establish about it?
-
-One page means one page. Roughly 500 words: short enough that the person who
-needs it will actually read the whole thing.
-
 ## The four sections
 
-**1. What it does, in plain language.** Someone who does not write code has to
-understand what your app does, what it stores, and what it does not do. If the
-distinction between detection and recognition matters here (and it does)
-this is where you make it, without using either word as jargon.
+**1. What it does, in plain language.** 
 
-**2. Where the data came from.** Read `provided/PROVENANCE.md`. Say where the
-faces came from, who consented to what, and what that means for anyone
-deploying this on real people. If you think there is a problem with the answer,
-write that down; there is at least one, and finding it is part of the exercise.
+We chose blur mode because we wanted to make faces harder to recognize while still showing the rest of the picture. 
+The program looks for faces, but it doesn’t try to figure out who anyone is. So, in our artifact.png, we could still see a man with long blonde hair and a jacket around his blurred face.
 
-**3. What you measured, and what you did not.** Report your L5 numbers. Then
-state plainly what those numbers do and do not establish about this system.
+Our test results showed that the detector found larger faces more often than smaller faces. The detector found a face in 100% of the near images and 7% of the far images. 
+If it misses a face, that person’s face won’t be blurred, so we would check the image ourselves before sharing it.
 
-This is the section that separates the memos. The corpus supports one kind of
-gap and not another, `PROVENANCE.md` says which, and the difference is the
-whole point. A team that measures the gap they can measure, says clearly that
-it is not the gap in the literature, and cites the literature for that one will
-score better than a team that blurs the two. Confident claims your own data
-cannot support cost more than acknowledged limitations.
+We created the output by running make_artifact.py. It saved the edited image as artifact.png and kept the original unchanged. 
+The program also told us how many face boxes it processed and what fraction of the image they covered.
 
-One specific trap, because the faces look real enough to walk into it. Nothing
-stops you from sorting these images by apparent skin tone yourself and
-computing a detection rate for each pile. You will get a number. That number
-does not mean what it appears to mean, and `PROVENANCE.md` explains why in one
-paragraph: these faces came out of a generator trained on photographs, so any
-difference you find is inseparable into "the detector handles these faces
-worse" and "the generator draws these faces worse". Reporting it as a finding
-about the detector is the single most expensive mistake available in this
-memo. Noticing that you could do it, doing it, and then explaining why you are
-not reporting it as a result would be an excellent paragraph.
+**2. Where the data came from.**
 
-**4. What you would want in place before this ran on real people.** Concrete
-and specific. "Be ethical" is not a control. Who can turn it on, who sees the
-output, how long anything is kept, what happens when it fails on someone, and
-who they complain to.
+Our professor gave us 550 generated face images to use in the project. 
+The faces were resized and placed on generated backgrounds, so we did not have to collect photos of classmates or strangers. 
+The faces in our test images do not depict real people, so no one shown could give consent.
 
-## Rubric: 4 points
+There is still a question about the photographs used to train the generator. 
+The provenance file does not tell us whether the people in those photographs consented to that use. 
+Then, our results with rendered faces may not reflect how the app would perform on real pictures.
 
-| | Points |
-|---|---:|
-| Plain-language account a non-programmer could follow; detection and recognition kept distinct | 1.0 |
-| Provenance engaged honestly, including what the consent question actually costs | 1.0 |
-| Measured claims separated from cited claims; limitations stated rather than implied | 1.5 |
-| Controls that are specific enough to implement | 0.5 |
+The near and far groups used the supplied faces at different sizes. Near faces were bigger, and far faces were smaller. 
+These groups were based on their face size, not their demographics.
 
-Half marks exist. Over a page loses 0.5. A memo that is mostly a description of
-your code, however good the code, tops out around 1.5.
+**3. What you measured, and what you did not.** 
 
-### On the 1.5-point section
+For L5, we counted an image as a hit when the detector returned at least one face. Our rates were 100% for near images and 7% for far images, about 93 percentage points apart. 
+The checks did not establish whether every face was found or whether each box was correct.
 
-It is weighted highest on purpose, and it is the one where a fluent memo can
-still score badly. Four ways teams lose it:
+Our group labels describe face size. They do not label skin tone or gender. 
+Sorting these generated faces by apparent skin tone could reveal a difference, but it would not show whether the difference came from the generated images, the detector, or another factor. 
+Our test was not designed to separate those effects.
 
-- Reporting the per-group gap and letting the reader assume it is the
-  demographic result they have heard about.
-- Citing the demographic literature and implying your measurement confirms it.
-- Running your own demographic split on this corpus and reporting the result
-  as a property of the detector.
-- Reporting nothing but the numbers, with no statement of scope at all.
+Buolamwini and Gebru’s [*Gender Shades* study (2018)](https://proceedings.mlr.press/v81/buolamwini18a.html) study reported higher gender-classification errors for darker-skinned women than lighter-skinned men. Their research concerns gender classification. Our face size experiment does not try to confirm or deny its demographic conclusions.
 
-Getting it right does not require hedging everything. It requires one clear
-sentence about which claim rests on your data and which rests on somebody
-else's.
+**4. What you would want in place before this ran on real people.** 
 
-## On using AI for this
+If we wanted to use the app on a real person’s photo, we would first explain what we planned to do and ask the people shown for permission. We would also make sure the person providing the photo had permission to share it.
 
-Same rule as everywhere else in the course, and it bites harder here. An
-assistant will write you a fluent page about AI ethics in seconds, and it will
-be generic, because it does not know what your numbers were or which corpus you
-were handed. Graders have read the same generic page many times. Specificity to
-*your* project is most of the grade, and it is the one thing that cannot be
-outsourced.
+Our plan would be to store the images in a restricted folder, keep them out of the public GitHub repository, and limit access to authorized team members. 
+After processing an image, the team member processing the image would review it and manually cover any faces that were missed before making it available. 
+We would delete the input and output files within 24 hours after review.
+
+If someone had a concern about an image, they could contact the project lead to request its removal. 
+Those are the steps we propose to take; the current code does not enforce them.
